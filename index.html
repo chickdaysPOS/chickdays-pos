@@ -1,1 +1,220 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffcc00">
+<title>CHICKDAYS POS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fffbea;color:#222}
+header{background:#ffcc00;padding:18px;text-align:center}
+header h1{margin:0;font-size:25px}
+header p{margin:5px 0 0;font-size:12px}
+main{padding:14px;max-width:700px;margin:auto}
+.card{background:white;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 2px 8px #00000012}
+h2{font-size:17px;margin:0 0 12px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:5px 0 10px;font-size:15px}
+button{border:0;border-radius:8px;padding:12px;background:#ffcc00;font-weight:bold;font-size:14px;cursor:pointer}
+.product{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #eee;padding:12px 0}
+.product:last-child{border:0}
+.product small{display:block;color:#666;margin-top:4px}
+.product button{min-width:65px}
+.cartrow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #eee;gap:8px}
+.cartrow button{padding:6px 10px}
+.total{font-size:19px;font-weight:bold}
+.full{width:100%;margin-top:8px}
+.secondary{background:#eee}
+#receipt{display:none;font-family:monospace;width:58mm;max-width:100%;margin:auto;background:white;padding:4px;font-size:12px}
+#receipt h2{text-align:center}
+@media print{
+ body *{visibility:hidden}
+ #receipt,#receipt *{visibility:visible}
+ #receipt{display:block!important;position:absolute;left:0;top:0;width:58mm}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>CHICKDAYS</h1>
+<p>POINT OF SALE SYSTEM</p>
+</header>
+
+<main>
+<div class="card">
+<h2>Order Information</h2>
+<label>Order Type</label>
+<select id="orderType">
+<option>Walk-in</option>
+<option>Pickup</option>
+<option>Delivery</option>
+</select>
+<input id="customer" placeholder="Customer name">
+<input id="contact" placeholder="Contact number">
+<input id="address" placeholder="Delivery address (if applicable)">
+</div>
+
+<div class="card">
+<h2>Menu</h2>
+<div id="menu">Loading menu...</div>
+</div>
+
+<div class="card">
+<h2>Order Cart</h2>
+<div id="cart">No items yet.</div>
+<hr>
+<label>Discount (₱)</label>
+<input id="discount" type="number" min="0" value="0" oninput="renderCart()">
+<label>Delivery Fee (₱)</label>
+<input id="delivery" type="number" min="0" value="0" oninput="renderCart()">
+<p>Subtotal: <span id="subtotal">₱0.00</span></p>
+<p class="total">TOTAL: <span id="total">₱0.00</span></p>
+</div>
+
+<div class="card">
+<h2>Payment</h2>
+<select id="payment">
+<option>Cash</option>
+<option>GCash</option>
+<option>Maribank</option>
+</select>
+<label>Amount Paid (₱)</label>
+<input id="paid" type="number" min="0" value="0">
+<label>Notes</label>
+<textarea id="notes" placeholder="Order notes"></textarea>
+<button class="full" onclick="saveOrder()">SAVE ORDER & VIEW RECEIPT</button>
+<button class="full secondary" onclick="clearCart()">CLEAR CART</button>
+</div>
+</main>
+
+<div id="receipt"></div>
+
+<script>
+const products=[
+["RM001","Rice Meals","Chicken with Rice",59],
+["RM002","Rice Meals","Sisig with Rice",60],
+["RM003","Rice Meals","Chicken Poppers with Rice",50],
+["RM004","Rice Meals","Lumpia with Rice",45],
+["RM005","Rice Meals","Chicken Pastil with Rice",35],
+["RM006","Rice Meals","Chicken Pastil with Egg",45],
+["RM007","Rice Meals","Chicken Pastil Overload",60],
+["AL001","A La Carte","Chicken Pastil",50],
+["AL002","A La Carte","Chicken Poppers",75],
+["AL003","A La Carte","Lumpia",100],
+["SN001","Snacks","Ham & Cheese Mini Pizza",35],
+["SN002","Snacks","Hawaiian Mini Pizza",39],
+["SN003","Snacks","Mini Pizza Combo",99],
+["DR001","Drinks","Fries & Drinks",39],
+["DR002","Drinks","Matcha Latte",49]
+];
+
+let cart=[];
+
+function money(n){
+ return "₱"+Number(n).toFixed(2);
+}
+
+function renderMenu(){
+ const menu=document.getElementById("menu");
+ let category="";
+ menu.innerHTML="";
+ products.forEach(p=>{
+  if(category!==p[1]){
+   category=p[1];
+   menu.innerHTML+=`<h3>${category}</h3>`;
+  }
+  menu.innerHTML+=`
+   <div class="product">
+    <div><b>${p[2]}</b><small>${money(p[3])}</small></div>
+    <button onclick="addItem('${p[0]}')">ADD +</button>
+   </div>`;
+ });
+}
+
+function addItem(id){
+ const p=products.find(x=>x[0]===id);
+ const existing=cart.find(x=>x.id===id);
+ if(existing)existing.qty++;
+ else cart.push({id:p[0],name:p[2],price:p[3],qty:1});
+ renderCart();
+}
+
+function renderCart(){
+ const box=document.getElementById("cart");
+ if(!cart.length)box.innerHTML="No items yet.";
+ else{
+  box.innerHTML=cart.map((item,i)=>`
+   <div class="cartrow">
+    <div>${item.name}<br><small>${item.qty} × ${money(item.price)}</small></div>
+    <div>
+     <button onclick="changeQty(${i},-1)">−</button>
+     <button onclick="changeQty(${i},1)">+</button>
+    </div>
+    <b>${money(item.qty*item.price)}</b>
+   </div>`).join("");
+ }
+ const subtotal=cart.reduce((s,x)=>s+x.price*x.qty,0);
+ const total=subtotal-Number(document.getElementById("discount").value||0)+Number(document.getElementById("delivery").value||0);
+ document.getElementById("subtotal").textContent=money(subtotal);
+ document.getElementById("total").textContent=money(total);
+}
+
+function changeQty(i,n){
+ cart[i].qty+=n;
+ if(cart[i].qty<=0)cart.splice(i,1);
+ renderCart();
+}
+
+function clearCart(){
+ if(confirm("Clear this order?")){
+  cart=[];
+  renderCart();
+ }
+}
+
+function saveOrder(){
+ if(!cart.length){alert("Please add items first.");return;}
+ const subtotal=cart.reduce((s,x)=>s+x.price*x.qty,0);
+ const discount=Number(document.getElementById("discount").value||0);
+ const delivery=Number(document.getElementById("delivery").value||0);
+ const total=subtotal-discount+delivery;
+ const paid=Number(document.getElementById("paid").value||0);
+ if(discount<0||delivery<0||paid<0||discount>subtotal+delivery){
+  alert("Please check the amounts.");
+  return;
+ }
+ const id="CD-"+Date.now();
+ const now=new Date();
+ const date=now.toLocaleDateString("en-PH");
+ const time=now.toLocaleTimeString("en-PH");
+ const customer=document.getElementById("customer").value||"Walk-in Customer";
+ const receipt=document.getElementById("receipt");
+ receipt.innerHTML=`
+ <h2>CHICKDAYS</h2>
+ <center>ORDER RECEIPT</center>
+ <hr>
+ ${id}<br>${date} ${time}<br>
+ Customer: ${customer}<br>
+ Type: ${document.getElementById("orderType").value}<br>
+ <hr>
+ ${cart.map(x=>`${x.name}<br>${x.qty} x ${money(x.price)} = ${money(x.qty*x.price)}<br>`).join("")}
+ <hr>
+ Subtotal: ${money(subtotal)}<br>
+ Discount: ${money(discount)}<br>
+ Delivery: ${money(delivery)}<br>
+ <b>TOTAL: ${money(total)}</b><br>
+ Paid: ${money(paid)}<br>
+ Balance: ${money(total-paid)}<br>
+ Payment: ${document.getElementById("payment").value}<br>
+ <hr><center>Thank you! Come again!</center>`;
+ receipt.style.display="block";
+ window.print();
+}
+
+renderMenu();
+renderCart();
+</script>
+</body>
+</html>
+
